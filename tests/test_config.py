@@ -37,7 +37,7 @@ class ValidationTest(unittest.TestCase):
             json.dumps(
                 {
                     "version": 1,
-                    "token": "t",
+                    "global": {"api": {"token": "t"}},
                     "ip_lists": {"office": {"action": "allow", "ips": ["10.0.0.0/8"]}},
                     "presets": {"p": {"ip_list": {"list": "office"}}},
                     "sites": [
@@ -58,13 +58,18 @@ class ValidationTest(unittest.TestCase):
         root.global_.acme.email = "a@b.c"
         self.assertEqual(validate_config(root), [])
 
-    def test_missing_token(self) -> None:
+    def test_api_token_required(self) -> None:
         root = self._valid()
-        root.token = ""
-        self.assertTrue(any("token" in e for e in validate_config(root)))
+        root.global_.api.token = ""
+        self.assertTrue(any("api.token" in e for e in validate_config(root)))
+
+    def test_api_port_validated(self) -> None:
+        root = self._valid()
+        root.global_.api.port = 99999
+        self.assertTrue(any("api.port" in e for e in validate_config(root)))
 
     def test_unknown_key_is_reported(self) -> None:
-        root = store.loads(json.dumps({"version": 1, "token": "t", "nope": 1}))
+        root = store.loads(json.dumps({"version": 1, "nope": 1}))
         self.assertTrue(any("nepoznat kljuc 'nope'" in e for e in validate_config(root)))
 
     def test_bad_logging_type(self) -> None:

@@ -19,6 +19,7 @@ __all__ = [
     "Global",
     "Debug",
     "Timing",
+    "API",
     "GeoIP",
     "Logging",
     "RateLimit",
@@ -145,6 +146,13 @@ class Timing(Node):
 
 
 @dataclass
+class API(Node):
+    enabled: bool = True
+    port: int = 8000
+    token: str = ""
+
+
+@dataclass
 class GeoIP(Node):
     db: str = "/etc/nginx/geoip/GeoLite2-Country.mmdb"
 
@@ -200,6 +208,7 @@ class Global(Node):
     enabled: bool = True
     debug: Debug = field(default_factory=Debug)
     timing: Timing = field(default_factory=Timing)
+    api: API = field(default_factory=API)
     geoip: GeoIP = field(default_factory=GeoIP)
     logging: Logging = field(default_factory=Logging)
     defaults: Defaults = field(default_factory=Defaults)
@@ -331,7 +340,6 @@ class Site(Node):
 @dataclass
 class Root(Node):
     version: int = 1
-    token: str = ""
     global_: Global = field(default_factory=Global, metadata={"key": "global"})
     ip_lists: typing.Dict[str, IPList] = field(default_factory=dict)
     presets: typing.Dict[str, Preset] = field(default_factory=dict)

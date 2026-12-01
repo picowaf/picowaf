@@ -120,6 +120,11 @@ def _validate_global(g: Global, errors: typing.List[str]) -> None:
     if not g.timing.header or not _HEADER_NAME_RE.match(g.timing.header):
         errors.append(f"global.timing.header: nevalidan naziv headera '{g.timing.header}'")
 
+    if not isinstance(g.api.port, int) or not (1 <= g.api.port <= 65535):
+        errors.append(f"global.api.port: '{g.api.port}' nije validan port")
+    if g.api.enabled and not g.api.token:
+        errors.append("global.api.token: obavezan kada je api.enabled")
+
     if not g.acme.provider:
         errors.append("global.acme.provider: obavezan")
 
@@ -276,8 +281,6 @@ def validate(root: Root) -> typing.List[str]:
 
     if not isinstance(root.version, int) or root.version < 1:
         errors.append("version: mora biti ceo broj >= 1")
-    if not root.token or not isinstance(root.token, str):
-        errors.append("token: obavezan i ne moze biti prazan")
 
     _validate_global(root.global_, errors)
     _validate_ip_lists(root.ip_lists, errors)
