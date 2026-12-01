@@ -14,6 +14,7 @@ import argparse
 import sys
 
 from . import store
+from .render import render_file
 from .validate import validate as run_validate
 
 
@@ -41,6 +42,12 @@ def _cmd_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_html(args: argparse.Namespace) -> int:
+    out = render_file(args.path, args.out)
+    print(f"OK: {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="generator", description="PicoWAF config manager")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -57,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_show = sub.add_parser("show", help="ispisi normalizovan JSON")
     p_show.add_argument("path", nargs="?", default=store.DEFAULT_PATH)
     p_show.set_defaults(func=_cmd_show)
+
+    p_html = sub.add_parser("html", help="generisi staticnu HTML vizualizaciju")
+    p_html.add_argument("path", nargs="?", default=store.DEFAULT_PATH)
+    p_html.add_argument("-o", "--out", default="www/index.html", help="izlazni HTML fajl")
+    p_html.set_defaults(func=_cmd_html)
 
     return parser
 
