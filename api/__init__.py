@@ -1,14 +1,12 @@
-"""PicoWAF CRUD HTTP API (bez dodatnih zavisnosti).
+"""PicoWAF API (FastAPI).
 
-Paket je namerno napisan samo na standardnoj biblioteci, da radi u
-minimalnom `python:3.x` / Debian kontejneru bez `pip install`.
+    from api import create_app
+    app = create_app("config.json")
 
-Ulaz:
-    python -m api [--config config.json] [--host 0.0.0.0] [--port 8000]
+Swagger UI: /api/docs   |   OpenAPI: /api/openapi.json
+Vizualizacija: /api  ili  /api/visualize
 """
 
-from .app import App
-from .errors import ApiError
-from .server import serve
+from .main import create_app
 
-__all__ = ["App", "ApiError", "serve"]
+__all__ = ["create_app"]
