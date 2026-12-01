@@ -8,16 +8,20 @@ from __future__ import annotations
 import json
 import secrets
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple, Union
+from typing import Any, Dict, Optional, Union
 
 from generator import crud
 from generator.models import Global, IPList, Location, Preset, Site
+from generator.render import render_html
 from generator.store import DEFAULT_PATH
 from generator.validate import validate
 
 from .errors import ApiError
+from .response import Response
 from .router import Router, _MethodNotAllowed
 from .store import ConfigStore
+
+PUBLIC_PATHS = {"/api/health", "/api/visualize"}
 
 
 def _token_from(headers: Dict[str, str]) -> str:
@@ -54,27 +58,31 @@ class App:
         query: Dict[str, str],
         headers: Dict[str, str],
         raw_body: bytes,
-    ) -> Tuple[int, Any]:
+    ) -> Response:
         try:
-            if not (method.upper() == "GET" and path == "/api/health"):
+            if not (method.upper() == "GET" and path in PUBLIC_PATHS):
                 self._check_auth(headers)
             body = self._parse_body(raw_body)
             match = self.router.match(method, path)
             if match is None:
                 raise ApiError(404, f"nema rute: {method} {path}")
             handler, params = match
-            return handler(params, body, query)
+            result = handler(params, body, query)
+            if isinstance(result, Response):
+                return result
+            status, payload = result
+            return Response.json_response(status, payload)
         except _MethodNotAllowed:
-            return 405, {"error": "metod nije dozvoljen"}
+            return Response.json_response(405, {"error": "metod nije dozvoljen"})
         except ApiError as exc:
             payload: Dict[str, Any] = {"error": exc.message}
             if exc.details is not None:
                 payload["details"] = exc.details
-            return exc.status, payload
+            return Response.json_response(exc.status, payload)
         except (crud.CrudError, ValueError) as exc:
-            return 400, {"error": str(exc)}
+            return Response.json_response(400, {"error": str(exc)})
         except Exception as exc:  # pragma: no cover - sigurnosna mreza
-            return 500, {"error": f"{type(exc).__name__}: {exc}"}
+            return Response.json_response(500, {"error": f"{type(exc).__name__}: {exc}"})
 
     def _check_auth(self, headers: Dict[str, str]) -> None:
         if not self.require_auth:
@@ -119,6 +127,7 @@ class App:
         r = self.router
 
         r.add("GET", "/api/health", self._health)
+        r.add("GET", "/api/visualize", self._visualize)
         r.add("GET", "/api/config", self._get_config)
         r.add("GET", "/api/validate", self._validate)
 
@@ -173,6 +182,11 @@ class App:
 
     def _get_config(self, params, body, query):
         return 200, _redact_global(self.store.read().to_dict())
+
+    def _visualize(self, params, body, query):
+        """Live HTML vizualizacija trenutne konfiguracije (token redigovan)."""
+        html = render_html(self.store.read())
+        return Response.html(200, html, download=_as_bool(query.get("download")))
 
     def _validate(self, params, body, query):
         errors = validate(self.store.read())

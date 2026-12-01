@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Union
@@ -29,14 +28,14 @@ class _Handler(BaseHTTPRequestHandler):
             length = 0
         raw = self.rfile.read(length) if length else b""
 
-        status, payload = self.server.app.handle(method, parsed.path, query, headers, raw)
-        body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
-
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        response = self.server.app.handle(method, parsed.path, query, headers, raw)
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        for key, value in response.headers.items():
+            self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(response.body)
 
     def do_GET(self):
         self._dispatch("GET")

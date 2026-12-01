@@ -52,19 +52,38 @@ class ApiTestBase(unittest.TestCase):
         hdrs = {"authorization": f"Bearer {token}"}
         if headers:
             hdrs.update(headers)
-        status, payload = self.app.handle(method, path, query or {}, hdrs, raw)
-        return status, payload
+        resp = self.app.handle(method, path, query or {}, hdrs, raw)
+        return resp.status, resp.json()
+
+    def raw(self, method, path, body=None, *, token=TOKEN, query=None, headers=None):
+        raw = json.dumps(body).encode() if body is not None else b""
+        hdrs = {"authorization": f"Bearer {token}"}
+        if headers:
+            hdrs.update(headers)
+        return self.app.handle(method, path, query or {}, hdrs, raw)
 
 
 class AuthTest(ApiTestBase):
     def test_health_is_public(self) -> None:
-        status, payload = self.app.handle("GET", "/api/health", {}, {}, b"")
-        self.assertEqual(status, 200)
-        self.assertEqual(payload["status"], "ok")
+        resp = self.app.handle("GET", "/api/health", {}, {}, b"")
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(resp.json()["status"], "ok")
+
+    def test_visualize_is_public_html(self) -> None:
+        resp = self.app.handle("GET", "/api/visualize", {}, {}, b"")
+        self.assertEqual(resp.status, 200)
+        self.assertEqual(resp.content_type, "text/html; charset=utf-8")
+        body = resp.body.decode("utf-8")
+        self.assertIn("<!DOCTYPE html>", body)
+        self.assertNotIn(TOKEN, body)  # token redigovan
+
+    def test_visualize_download_header(self) -> None:
+        resp = self.raw("GET", "/api/visualize", query={"download": "1"})
+        self.assertIn("attachment", resp.headers.get("Content-Disposition", ""))
 
     def test_missing_token(self) -> None:
-        status, _ = self.app.handle("GET", "/api/sites", {}, {}, b"")
-        self.assertEqual(status, 401)
+        resp = self.app.handle("GET", "/api/sites", {}, {}, b"")
+        self.assertEqual(resp.status, 401)
 
     def test_wrong_token(self) -> None:
         status, _ = self.call("GET", "/api/sites", token="nope")
@@ -122,8 +141,8 @@ class SiteApiTest(ApiTestBase):
         self.assertEqual(status, 405)
 
     def test_bad_json_400(self) -> None:
-        status, _ = self.app.handle("POST", "/api/sites", {}, {"authorization": f"Bearer {TOKEN}"}, b"{nope")
-        self.assertEqual(status, 400)
+        resp = self.app.handle("POST", "/api/sites", {}, {"authorization": f"Bearer {TOKEN}"}, b"{nope")
+        self.assertEqual(resp.status, 400)
 
 
 class LocationApiTest(ApiTestBase):
