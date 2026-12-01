@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "token": "change-me",
+  "global": {
+    "enabled": true,
+    "debug": {
+      "enabled": false,
+      "verbose": false
+    },
+    "timing": {
+      "enabled": true,
+      "header": "X-Request-Time"
+    },
+    "geoip": {
+      "db": "/etc/nginx/geoip/GeoLite2-Country.mmdb"
+    },
+    "logging": {
+      "type": "stdout",
+      "level": "warn"
+    },
+    "defaults": {
+      "ssl": true,
+      "http2": true,
+      "client_max_body_size": "10m",
+      "rate_limit": {
+        "zone": "default",
+        "rate": "10r/s",
+        "burst": 20
+      }
+    },
+    "acme": {
+      "enabled": true,
+      "email": "admin@example.com",
+      "provider": "letsencrypt",
+      "staging": false
+    },
+    "security_headers": {
+      "hsts": true,
+      "x_frame_options": "SAMEORIGIN",
+      "x_content_type_options": true
+    },
+    "headers": {
+      "add": {
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Custom-App": "picowaf"
+      },
+      "remove": [
+        "Server",
+        "X-Powered-By"
+      ],
+      "hide_upstream": true
+    }
+  },
+  "ip_lists": {
+    "office": {
+      "action": "allow",
+      "ips": [
+        "10.0.0.0/8",
+        "192.168.0.0/16"
+      ],
+      "sources": []
+    },
+    "bad_ips": {
+      "action": "deny",
+      "ips": [
+        "1.2.3.4",
+        "5.6.7.0/24"
+      ],
+      "sources": [
+        "https://example.com/badips.txt"
+      ]
+    }
+  },
+  "presets": {
+    "secure_headers": {
+      "enabled": true,
+      "headers": {
+        "add": {
+          "X-Frame-Options": "DENY"
+        },
+        "remove": [
+          "X-Powered-By"
+        ],
+        "hide_upstream": true
+      }
+    },
+    "login_protection": {
+      "enabled": true,
+      "ip_list": {
+        "list": "office",
+        "action": "allow"
+      },
+      "geoblock": {
+        "countries": [
+          "RU",
+          "CN",
+          "KP"
+        ]
+      },
+      "geoallow": {
+        "countries": [
+          "RS"
+        ]
+      },
+      "captcha": {
+        "provider": "turnstile",
+        "action": "challenge"
+      },
+      "wordpress": {
+        "block_urls": [
+          "/xmlrpc.php",
+          "/wp-config.php",
+          "/.env"
+        ],
+        "block_user_agents": [
+          "sqlmap",
+          "nikto"
+        ],
+        "rate_limit": {
+          "path": "/wp-login.php",
+          "zone": "wp_login",
+          "rate": "5r/s",
+          "burst": 10
+        }
+      }
+    },
+    "deny_bad_ips": {
+      "enabled": true,
+      "ip_list": {
+        "list": "bad_ips",
+        "action": "deny"
+      }
+    }
+  },
+  "sites": [
+    {
+      "name": "example",
+      "enabled": true,
+      "server_name": [
+        "example.com",
+        "www.example.com"
+      ],
+      "listen": {
+        "http": 80,
+        "https": 443
+      },
+      "ssl": {
+        "enabled": true,
+        "mode": "custom",
+        "cert": "/etc/nginx/certs/example.com.crt",
+        "key": "/etc/nginx/certs/example.com.key"
+      },
+      "upstream": {
+        "name": "example_backend",
+        "servers": [
+          "python-app:8000"
+        ]
+      },
+      "presets": [
+        "login_protection"
+      ],
+      "waf": {
+        "enabled": true,
+        "mode": "block"
+      },
+      "headers": {
+        "add": {
+          "X-Site": "example"
+        },
+        "remove": [],
+        "hide_upstream": true
+      },
+      "locations": [
+        {
+          "path": "/",
+          "match": "prefix",
+          "proxy_pass": "http://example_backend",
+          "presets": []
+        }
+      ]
+    }
+  ]
+}
