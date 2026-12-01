@@ -20,29 +20,36 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from .models import IPList, Location, Node, Preset, Root, Site
+from .models import Global, IPList, Location, Node, Preset, Root, Site
 from .store import DEFAULT_PATH, load, save
 from .validate import validate
 
 __all__ = [
     "CrudError",
     "Config",
+    # global
+    "get_global",
+    "replace_global",
+    "update_global",
     # sites
     "list_sites",
     "get_site",
     "add_site",
     "update_site",
+    "replace_site",
     "remove_site",
     # locations
     "get_location",
     "add_location",
     "update_location",
+    "replace_location",
     "remove_location",
     # presets
     "list_presets",
     "get_preset",
     "add_preset",
     "update_preset",
+    "replace_preset",
     "remove_preset",
     "rename_preset",
     # ip lists
@@ -50,6 +57,7 @@ __all__ = [
     "get_ip_list",
     "add_ip_list",
     "update_ip_list",
+    "replace_ip_list",
     "remove_ip_list",
     "rename_ip_list",
     "add_ip",
@@ -93,6 +101,27 @@ def _set_fields(obj: Node, changes: Dict[str, object]) -> None:
         setattr(obj, key, value)
 
 
+def _full_changes(obj: Node) -> Dict[str, object]:
+    return {f.name: getattr(obj, f.name) for f in fields(obj)}
+
+
+# --- global ----------------------------------------------------------------
+
+
+def get_global(root: Root) -> Global:
+    return root.global_
+
+
+def replace_global(root: Root, global_: Global) -> Global:
+    _apply(root, lambda: setattr(root, "global_", global_))
+    return global_
+
+
+def update_global(root: Root, **changes: object) -> Global:
+    _apply(root, lambda: _set_fields(root.global_, changes))
+    return root.global_
+
+
 # --- sites -----------------------------------------------------------------
 
 
@@ -128,6 +157,12 @@ def update_site(root: Root, name: str, **changes: object) -> Site:
     site = get_site(root, name)
     _apply(root, lambda: _set_fields(site, changes))
     return site
+
+
+def replace_site(root: Root, name: str, site: Site) -> Site:
+    existing = get_site(root, name)
+    _apply(root, lambda: _set_fields(existing, _full_changes(site)))
+    return existing
 
 
 def remove_site(root: Root, name: str) -> Site:
@@ -169,6 +204,12 @@ def update_location(root: Root, site_name: str, path: str, **changes: object) ->
     return loc
 
 
+def replace_location(root: Root, site_name: str, path: str, location: Location) -> Location:
+    loc = get_location(root, site_name, path)
+    _apply(root, lambda: _set_fields(loc, _full_changes(location)))
+    return loc
+
+
 def remove_location(root: Root, site_name: str, path: str) -> Location:
     loc = get_location(root, site_name, path)
     _apply(root, lambda: get_site(root, site_name).locations.remove(loc))
@@ -201,6 +242,12 @@ def add_preset(root: Root, name: str, preset: Preset, *, overwrite: bool = False
 def update_preset(root: Root, name: str, **changes: object) -> Preset:
     preset = get_preset(root, name)
     _apply(root, lambda: _set_fields(preset, changes))
+    return preset
+
+
+def replace_preset(root: Root, name: str, preset: Preset) -> Preset:
+    get_preset(root, name)  # mora postojati
+    _apply(root, lambda: root.presets.__setitem__(name, preset))
     return preset
 
 
@@ -264,6 +311,12 @@ def add_ip_list(root: Root, name: str, ip_list: IPList, *, overwrite: bool = Fal
 def update_ip_list(root: Root, name: str, **changes: object) -> IPList:
     ip_list = get_ip_list(root, name)
     _apply(root, lambda: _set_fields(ip_list, changes))
+    return ip_list
+
+
+def replace_ip_list(root: Root, name: str, ip_list: IPList) -> IPList:
+    get_ip_list(root, name)  # mora postojati
+    _apply(root, lambda: root.ip_lists.__setitem__(name, ip_list))
     return ip_list
 
 
