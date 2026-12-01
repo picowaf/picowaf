@@ -17,11 +17,10 @@ from generator.store import DEFAULT_PATH
 from generator.validate import validate
 
 from .errors import ApiError
+from .openapi import DOCS_HTML, PUBLIC, build_spec
 from .response import Response
 from .router import Router, _MethodNotAllowed
 from .store import ConfigStore
-
-PUBLIC_PATHS = {"/api/health", "/api/visualize"}
 
 
 def _token_from(headers: Dict[str, str]) -> str:
@@ -60,7 +59,7 @@ class App:
         raw_body: bytes,
     ) -> Response:
         try:
-            if not (method.upper() == "GET" and path in PUBLIC_PATHS):
+            if not (method.upper() == "GET" and path in PUBLIC):
                 self._check_auth(headers)
             body = self._parse_body(raw_body)
             match = self.router.match(method, path)
@@ -126,8 +125,12 @@ class App:
     def _register(self) -> None:
         r = self.router
 
-        r.add("GET", "/api/health", self._health)
+        r.add("GET", "/api", self._visualize)
+        r.add("GET", "/api/", self._visualize)
         r.add("GET", "/api/visualize", self._visualize)
+        r.add("GET", "/api/docs", self._docs)
+        r.add("GET", "/api/openapi.json", self._openapi)
+        r.add("GET", "/api/health", self._health)
         r.add("GET", "/api/config", self._get_config)
         r.add("GET", "/api/validate", self._validate)
 
@@ -187,6 +190,12 @@ class App:
         """Live HTML vizualizacija trenutne konfiguracije (token redigovan)."""
         html = render_html(self.store.read())
         return Response.html(200, html, download=_as_bool(query.get("download")))
+
+    def _docs(self, params, body, query):
+        return Response.html(200, DOCS_HTML)
+
+    def _openapi(self, params, body, query):
+        return 200, build_spec()
 
     def _validate(self, params, body, query):
         errors = validate(self.store.read())

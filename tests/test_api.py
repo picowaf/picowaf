@@ -223,5 +223,32 @@ class GlobalApiTest(ApiTestBase):
         self.assertTrue(payload["ok"])
 
 
+class DocsTest(ApiTestBase):
+    def test_api_root_is_visualization(self) -> None:
+        for path in ("/api", "/api/"):
+            resp = self.app.handle("GET", path, {}, {}, b"")
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.content_type, "text/html; charset=utf-8")
+            self.assertIn("<!DOCTYPE html>", resp.body.decode("utf-8"))
+
+    def test_swagger_docs(self) -> None:
+        resp = self.app.handle("GET", "/api/docs", {}, {}, b"")
+        self.assertEqual(resp.status, 200)
+        body = resp.body.decode("utf-8")
+        self.assertIn("swagger", body.lower())
+        self.assertIn("/api/openapi.json", body)
+
+    def test_openapi_spec(self) -> None:
+        resp = self.app.handle("GET", "/api/openapi.json", {}, {}, b"")
+        self.assertEqual(resp.status, 200)
+        spec = resp.json()
+        self.assertEqual(spec["openapi"], "3.0.3")
+        self.assertIn("/api/sites", spec["paths"])
+        self.assertIn("bearerAuth", spec["components"]["securitySchemes"])
+        # javna ruta nema security, zasticena ima
+        self.assertEqual(spec["paths"]["/api/health"]["get"]["security"], [])
+        self.assertNotIn("security", spec["paths"]["/api/sites"]["get"])
+
+
 if __name__ == "__main__":
     unittest.main()
